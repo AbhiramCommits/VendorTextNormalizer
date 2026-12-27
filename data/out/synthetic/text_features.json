@@ -1,0 +1,27 @@
+{
+  "tokenizer_path": "regex",
+  "filings": 1600,
+  "empty_sections": 0,
+  "too_short_to_score": 0,
+  "without_filing_date": 0,
+  "scored": 1600,
+  "median_words": 155.0,
+  "corpus_vocab_size": 341,
+  "top_tfidf_terms": [
+    "reflected",
+    "customer",
+    "identified",
+    "a",
+    "weakness",
+    "internal",
+    "controls",
+    "observe",
+    "remains",
+    "uncertain"
+  ],
+  "mean_sentiment_without_negation": 0.024358,
+  "mean_sentiment_with_negation": -0.017282,
+  "sign_flip_count": 590,
+  "panel_rows_with_text": 59436,
+  "panel_rows_if_dates_had_to_match": 1464
+}

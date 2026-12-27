@@ -1,0 +1,31 @@
+{
+  "total_vendor_a_entities": 200,
+  "total_vendor_b_entities": 184,
+  "matched_entities": 183,
+  "unmatched_entities": 17,
+  "match_rate": 0.915,
+  "methods_breakdown": {
+    "normalized_exact": 160,
+    "exact_name": 23,
+    "unmatched": 17
+  },
+  "top_unmatched_names": [
+    "BLUTH COMPANY INC.",
+    "OSCorporation",
+    "COMPANY 35 CORP.",
+    "COMPANY 50 Corporation",
+    "COMPANY 55 Corporation",
+    "COMPANY 58 CORP. INC.",
+    "COMPANY 78 CORP.",
+    "COMPANY 87 CORP.",
+    "COMPANY 88 CORP.",
+    "COMPANY 100 CORP. INC."
+  ],
+  "known_pairs": {
+    "known_pairs": 184,
+    "found": 183,
+    "matched_to_another": 0,
+    "precision_on_known_pairs": 1.0,
+    "recall_on_known_pairs": 0.9946
+  }
+}

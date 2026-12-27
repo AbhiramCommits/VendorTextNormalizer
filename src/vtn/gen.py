@@ -4,6 +4,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Dict, Any, List
 
+from vtn.paths import raw_dir
+
 # Sentence pools used to compose 150-600 word filing-style narratives. The pools
 # deliberately contain negations, hedges and sentiment-bearing terms so the text
 # pipeline has signal to extract.
@@ -68,10 +70,11 @@ def _compose_body(entity_name: str, rng: random.Random, seed_text: str) -> str:
     return " ".join(parts)
 
 
-def generate(seed: int, n_entities: int = 200, n_days: int = 500, out_dir: Path = Path("data/raw")) -> Dict[str, Any]:
+def generate(seed: int, n_entities: int = 200, n_days: int = 500, out_dir: Path | None = None) -> Dict[str, Any]:
     """Generates synthetic messy vendor feeds (Vendor A CSV/Parquet, Vendor B JSONL, Vendor C JSONL) and injection truth."""
     random.seed(seed)
     rng = random.Random(seed)
+    out_dir = out_dir or raw_dir()
     out_dir.mkdir(parents=True, exist_ok=True)
     
     start_date = datetime(2022, 1, 3)
@@ -221,7 +224,8 @@ def generate(seed: int, n_entities: int = 200, n_days: int = 500, out_dir: Path 
                 # Sample weekly or monthly for Vendor B to differ slightly or daily
                 if d_idx % 5 != 0: # subset to reduce size
                     continue
-                val_b: float | None = base_val * (1.0 + random.normalvariate(0, 0.05))
+                # Vendor A reports thousands, vendor B single dollars.
+                val_b: float | None = base_val * 1000.0 * (1.0 + random.normalvariate(0, 0.05))
                 if random.random() < 0.02:
                     val_b = None
                     injected_counts["nulls"] += 1
@@ -279,30 +283,16 @@ def generate(seed: int, n_entities: int = 200, n_days: int = 500, out_dir: Path 
         for row in vendor_c_rows:
             f.write(json.dumps(row) + "\n")
 
+    injected_counts["pairs"] = {
+        e["series_id"]: e["cik"] for i, e in enumerate(entities) if i not in missing_b_indices
+    }
     truth_path = out_dir / "_injected_truth.json"
     with open(truth_path, "w") as f:
         json.dump(injected_counts, f, indent=2)
-
-    ingest_readme = out_dir.parent / "ingest" / "README.md"
-    ingest_readme.parent.mkdir(parents=True, exist_ok=True)
-    ingest_readme.write_text("""# Ingest & Vendor Feed Documentation
-
-## Real-World Analogues
-- **Vendor A (Numeric Series)**: Mirrors FRED (Federal Reserve Economic Data) or EIA time-series CSV/Parquet bulk feeds, containing series identifiers, entity names, observation dates, values, reporting units, and revision flags.
-- **Vendor B (Numeric JSONL)**: Mirrors SEC EDGAR financial statement data sets or API JSON feeds, keyed by CIK, issuer name, reporting period, numeric values, and currency.
-- **Vendor C (Free-Text JSONL)**: Mirrors SEC EDGAR 10-K/10-Q filing full-text documents containing CIK, company name, filing date, section headers (e.g., MD&A), and narrative body text.
-
-## How to Swap for Real Downloads
-To replace synthetic generated data with real feeds:
-1. Download bulk CSV/Parquet files from FRED/EIA and place them matching `vendor_a.parquet`.
-2. Download SEC EDGAR company facts JSONL / submission files matching `vendor_b.jsonl`.
-3. Download parsed EDGAR filing sections matching `vendor_c.jsonl`.
-4. Ensure schema column mappings in `src/vtn/ingest_pandas.py` and `src/vtn/ingest_polars.py` align with your downloaded schema columns.
-""")
 
     return {
         "vendor_a_rows": len(df_a),
         "vendor_b_rows": len(vendor_b_rows),
         "vendor_c_rows": len(vendor_c_rows),
-        "injected_counts": injected_counts
+        "injected_counts": {k: v for k, v in injected_counts.items() if k != "pairs"},
     }

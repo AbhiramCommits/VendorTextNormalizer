@@ -3,6 +3,9 @@ from pathlib import Path
 import pandas as pd
 import numpy as np
 
+from vtn.paths import current_feed
+from vtn.paths import out_dir as default_out_dir
+
 def check_schema(df: pd.DataFrame) -> dict:
     required_cols = {'entity_id', 'date', 'value_a'}
     missing = required_cols - set(df.columns)
@@ -71,14 +74,22 @@ def check_value_ranges(df: pd.DataFrame) -> dict:
         "offending_samples": []
     }
 
-def check_unit_consistency(df: pd.DataFrame) -> dict:
-    passed = True
+def check_unit_consistency(df: pd.DataFrame, threshold: float = 0.001) -> dict:
+    """Share of rows where the two vendors differ by a factor of a thousand or a million."""
+    share, samples = 0.0, []
+    if {"value_a", "value_b"} <= set(df.columns):
+        both = df[(df["value_a"] > 0) & (df["value_b"] > 0)]
+        if len(both):
+            power = np.log10(both["value_a"] / both["value_b"]).abs()
+            off = ((power - 3).abs() < 0.1) | ((power - 6).abs() < 0.1)
+            share = float(off.mean())
+            samples = both.loc[off, "entity_id"].unique()[:5].tolist()
     return {
         "name": "check_unit_consistency",
-        "passed": bool(passed),
-        "observed": 0,
-        "threshold": 0,
-        "offending_samples": []
+        "passed": share <= threshold,
+        "observed": round(share, 6),
+        "threshold": threshold,
+        "offending_samples": samples,
     }
 
 def _ks_statistic(a: np.ndarray, b: np.ndarray) -> float:
@@ -115,18 +126,22 @@ def check_distribution_drift(df: pd.DataFrame, threshold: float = 0.25) -> dict:
         "offending_samples": []
     }
 
-EXPECTED_FAILURES = {"check_distribution_drift"}
+# The synthetic feed has a thousandfold jump in the last tenth of its dates, on purpose.
+EXPECTED_FAILURES = {
+    "synthetic": {"check_distribution_drift", "check_unit_consistency"},
+    "real": set(),
+    "holdout": set(),
+}
 
 
 def run_all(df: pd.DataFrame = None, out_path: Path | None = None) -> tuple[bool, list[dict]]:
     """Runs every quality check, writes qc_report.json and returns (gate_passed, results).
 
     ``gate_passed`` ignores checks named in :data:`EXPECTED_FAILURES`, which are known to
-    fail on the seeded dataset by construction (the generator injects a deliberate
-    scale-shift drift in the last 10% of dates). Every other failure fails the gate.
+    fail on the current feed. Every other failure fails the gate.
     """
     if df is None:
-        panel_path = Path("data/out") / "panel.parquet"
+        panel_path = default_out_dir() / "panel.parquet"
         if not panel_path.exists():
             raise FileNotFoundError("Panel parquet not found. Run resolve first.")
         df = pd.read_parquet(panel_path)
@@ -141,19 +156,20 @@ def run_all(df: pd.DataFrame = None, out_path: Path | None = None) -> tuple[bool
         check_distribution_drift(df)
     ]
 
+    expected = EXPECTED_FAILURES[current_feed()]
     failed = [c['name'] for c in checks if not c['passed']]
-    unexpected = [name for name in failed if name not in EXPECTED_FAILURES]
+    unexpected = [name for name in failed if name not in expected]
     gate_passed = len(unexpected) == 0
 
     payload = {
-        "expected_failures": sorted(EXPECTED_FAILURES),
+        "expected_failures": sorted(expected),
         "failed_checks": failed,
         "unexpected_failures": unexpected,
         "gate_passed": gate_passed,
         "checks": checks,
     }
 
-    out_path = out_path or (Path("data/out") / "qc_report.json")
+    out_path = out_path or default_out_dir() / "qc_report.json"
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(payload, indent=2))
 

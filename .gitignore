@@ -1,7 +1,6 @@
 data/raw/
 data/interim/
-data/out/*
-!data/out/.gitkeep
+data/out/**/*.parquet
 .venv/
 __pycache__/
 *.parquet

@@ -1,26 +1,47 @@
-# Vendor Data Discrepancy Findings Report
+# What the real feeds broke
 
-## Executive Summary
-This report compares Vendor A (numeric time series) and Vendor B (SEC-style JSONL) on the
-normalized (entity_id, date) panel. All counts below are measured from `data/out/panel.parquet`
-and the raw feeds in `data/raw/`; none are estimated.
+Counts are for 2019-2020 and come from `data/out/real/` unless noted.
 
-## Discrepancy Classes & Counts
-| Discrepancy Class | Count | How it is measured |
-|---|---|---|
-| `unit_scale_mismatch` | 5849 | matched rows with \|log10(a/b)\| within 0.05 of 3 or 6 |
-| `sign_error` | 0 | matched non-zero rows with opposite signs |
-| `stale_value` | 1424 | consecutive same-series observations with an unchanged value |
-| `missing_in_vendor_b` | 60909 | panel rows where value_b is null |
-| `date_convention_skew` | 3570 | vendor B dates absent in A but within +/-7 days of an A date |
-| `revision_lag` | 2025 | vendor A rows still flagged PRELIMINARY |
-| `duplicate_key_divergence` | 1661 | duplicated (key, date) rows across both numeric vendors |
+## Names
 
-## Per-Field Trust Verdicts
-- **Vendor A (`value_a`)** — **SECONDARY**: blended defect score 1.046358 (null_rate 0.029989, dup_rate 0.016369, mono_violations 200); daily frequency with explicit revision flags
-- **Vendor B (`value_b`)** — **PREFERRED**: blended defect score 0.019783 (null_rate 0.019783, dup_rate 0.0, mono_violations 0); entity coverage 0.9200 versus vendor A
+| Found in the feeds | Count | What went wrong | Fix |
+|---|---:|---|---|
+| FDIC abbreviates names (`BCORP`, `FINL`, `CMTY`) | most holding companies | exact matching missed about half of the known pairs | abbreviations are written out |
+| SEC names with a non-breaking space | 1,940 rows | the same company looked like two names | punctuation and spaces are normalized |
+| SEC names with a state suffix (`/PA/`, `INC/RI`) | 788 rows | the suffix became part of the name | suffix is dropped |
+| FDIC companies that appear under several names | 49 | each name was matched on its own, so one company counted twice | names are grouped by ID first |
+| SEC companies that appear under several names | 2,576 | nothing | all names are compared |
+| Same name, different company or parent | 11 left open | one candidate was picked without a warning | state must agree, and ties stay `ambiguous` |
 
-## Limitations
-- Raw feeds are synthetically generated with seeded, deliberately injected defects.
-- Lexicon-based sentiment analysis relies on a small static finance lexicon.
-- The date-convention skew detector uses a +/-7 day window and is sensitive to that choice.
+## Numbers
+
+| Found in the feeds | Count | What went wrong | Fix |
+|---|---:|---|---|
+| One holding company owns several banks | 1,766 holding-quarters, up to 16 banks | banks were averaged | banks are added up |
+| SEC totals filed in thousands instead of dollars | 3 | nothing noticed, because the unit check always passed | the check now compares both vendors |
+| Quarter not ending on a calendar quarter | 6,748 SEC rows | 16 rows of matched companies get no FDIC value | kept |
+| Total assets of zero | 474 SEC rows | none, they match no bank | kept |
+
+The three unit errors are Great Southern Bancorp (2020-09-30) and Southern Missouri Bancorp
+(2019-03-31 and 2020-03-31). Both filed values a thousand times too small in those quarters and
+correct ones in the others.
+
+Some gaps are not errors. The FDIC adds up banks, the SEC consolidates the whole company:
+
+- Brokers and insurers that own a bank are larger at the SEC. Ameriprise is 26 times larger.
+- Capital One and Greene County Bancorp are smaller at the SEC. Each has two banks. The likely
+  reason is that money between the two counts twice in the FDIC sum; I did not trace it.
+
+## Text
+
+| Found in the feeds | Count | What went wrong | Fix |
+|---|---:|---|---|
+| Reports are filed weeks after the quarter ends | 765 | text was joined on equal dates, which fits 2 panel rows | each row gets the latest report filed by then |
+| The dataset's year is the fiscal year, not the filing year | 765 | text would have reached quarters before it was published | dates come from the SEC, matched by report date |
+| Item 7 only points to the annual report | 63 | a pointer was scored like a report | sections under 250 words are not scored |
+| Item 7 is empty | 6 | same | not scored |
+
+The report date appears in the text of 691 of the 696 scored reports.
+
+Two faults had nothing to do with the feeds but showed up on real text: the negation rule never saw
+commas, so "did not close, growth continued" counted as negative, and "didn't" was not a negation.

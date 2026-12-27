@@ -1,6 +1,6 @@
-import pandas as pd
 from pathlib import Path
-from datetime import datetime
+
+import pandas as pd
 
 def parse_date_series(s: pd.Series) -> pd.Series:
     """Parses ISO, US (MM/DD/YYYY), and Quarter (YYYYQn) strings into YYYY-MM-DD date strings."""
@@ -46,7 +46,7 @@ def parse_date_series(s: pd.Series) -> pd.Series:
         except Exception:
             return pd.NaT
 
-    return s.apply(parse_one)
+    return s.map({value: parse_one(value) for value in s.unique()})
 
 def load_vendor_a(path: Path) -> pd.DataFrame:
     """Loads Vendor A from parquet or CSV."""
@@ -76,25 +76,29 @@ def normalize_schema(df: pd.DataFrame, source: str) -> pd.DataFrame:
         out['entity_key'] = df['series_id'].astype(str).str.strip()
         out['entity_name_raw'] = df['company_name'].astype(str).str.strip()
         out['date'] = parse_date_series(df['obs_date'])
-        out['value'] = pd.to_numeric(df['value'], errors='coerce')
+        out['value'] = pd.to_numeric(df['value'], errors='coerce').astype(float)
         out['unit'] = df['unit'].astype(str).str.strip()
         out['source'] = 'vendor_a'
     elif source == "vendor_b":
         out['entity_key'] = df['cik'].astype(str).str.strip()
         out['entity_name_raw'] = df['issuer'].astype(str).str.strip()
         out['date'] = parse_date_series(df['period'])
-        out['value'] = pd.to_numeric(df['val'], errors='coerce')
+        out['value'] = pd.to_numeric(df['val'], errors='coerce').astype(float)
         out['unit'] = df['currency'].astype(str).str.strip()
         out['source'] = 'vendor_b'
     else:
         raise ValueError(f"Unknown source: {source}")
-        
+
+    if "state" in df.columns:
+        out["state"] = df["state"].fillna("").astype(str).str.strip().str.replace("US-", "", regex=False)
+    if "bank_cert" in df.columns:
+        out["part"] = df["bank_cert"].astype(str)
     return out
 
 def assert_paths_agree(df_pd: pd.DataFrame, df_pl: pd.DataFrame):
     """Asserts pandas and polars canonical dataframes agree."""
     pd.testing.assert_frame_equal(
-        df_pd.sort_values(by=['entity_key', 'date']).reset_index(drop=True),
-        df_pl.sort_values(by=['entity_key', 'date']).reset_index(drop=True),
+        df_pd.reset_index(drop=True),
+        df_pl.reset_index(drop=True),
         check_like=True
     )
