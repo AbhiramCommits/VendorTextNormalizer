@@ -19,7 +19,7 @@ Counts are for 2019-2020 and come from `data/out/real/` unless noted.
 |---|---:|---|---|
 | One holding company owns several banks | 1,766 holding-quarters, up to 16 banks | banks were averaged | banks are added up |
 | SEC totals filed in thousands instead of dollars | 3 | nothing noticed, because the unit check always passed | the check now compares both vendors |
-| Quarter not ending on a calendar quarter | 6,748 SEC rows | none, they have no FDIC counterpart | kept |
+| Quarter not ending on a calendar quarter | 6,748 SEC rows | 16 rows of matched companies get no FDIC value | kept |
 | Total assets of zero | 474 SEC rows | none, they match no bank | kept |
 
 The three unit errors are Great Southern Bancorp (2020-09-30) and Southern Missouri Bancorp
