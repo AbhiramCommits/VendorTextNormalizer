@@ -68,6 +68,13 @@ def normalize_schema_pl(df: pl.DataFrame, source: str) -> pl.DataFrame:
         DataFrame with columns entity_key, entity_name_raw, date, value, unit, source.
     """
     df = df.rename({c: c.strip().lower() for c in df.columns})
+    extra = (
+        [pl.col("state").cast(pl.Utf8).fill_null("").str.strip_chars().str.replace("US-", "", literal=True)]
+        if "state" in df.columns
+        else []
+    )
+    if "bank_cert" in df.columns:
+        extra.append(pl.col("bank_cert").cast(pl.Utf8).alias("part"))
     
     if source == "vendor_a":
         return df.select([
@@ -76,7 +83,8 @@ def normalize_schema_pl(df: pl.DataFrame, source: str) -> pl.DataFrame:
             parse_date_polars(pl.col("obs_date")).alias("date"),
             pl.col("value").cast(pl.Float64, strict=False).alias("value"),
             pl.col("unit").cast(pl.Utf8).str.strip_chars().alias("unit"),
-            pl.lit("vendor_a").alias("source")
+            pl.lit("vendor_a").alias("source"),
+            *extra,
         ])
     elif source == "vendor_b":
         return df.select([
@@ -85,7 +93,8 @@ def normalize_schema_pl(df: pl.DataFrame, source: str) -> pl.DataFrame:
             parse_date_polars(pl.col("period")).alias("date"),
             pl.col("val").cast(pl.Float64, strict=False).alias("value"),
             pl.col("currency").cast(pl.Utf8).str.strip_chars().alias("unit"),
-            pl.lit("vendor_b").alias("source")
+            pl.lit("vendor_b").alias("source"),
+            *extra,
         ])
     else:
         raise ValueError(f"Unknown source: {source}")

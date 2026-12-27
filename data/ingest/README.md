@@ -1,13 +1,15 @@
-# Ingest & Vendor Feed Documentation
+# Feeds
 
-## Real-World Analogues
-- **Vendor A (Numeric Series)**: Mirrors FRED (Federal Reserve Economic Data) or EIA time-series CSV/Parquet bulk feeds, containing series identifiers, entity names, observation dates, values, reporting units, and revision flags.
-- **Vendor B (Numeric JSONL)**: Mirrors SEC EDGAR financial statement data sets or API JSON feeds, keyed by CIK, issuer name, reporting period, numeric values, and currency.
-- **Vendor C (Free-Text JSONL)**: Mirrors SEC EDGAR 10-K/10-Q filing full-text documents containing CIK, company name, filing date, section headers (e.g., MD&A), and narrative body text.
+`python -m vtn gen --feed <name>` writes the raw files to `data/raw/<name>/`. They are not committed.
 
-## How to Swap for Real Downloads
-To replace synthetic generated data with real feeds:
-1. Download bulk CSV/Parquet files from FRED/EIA and place them matching `vendor_a.parquet`.
-2. Download SEC EDGAR company facts JSONL / submission files matching `vendor_b.jsonl`.
-3. Download parsed EDGAR filing sections matching `vendor_c.jsonl`.
-4. Ensure schema column mappings in `src/vtn/ingest_pandas.py` and `src/vtn/ingest_polars.py` align with your downloaded schema columns.
+| File | `real` (2019-2020) and `holdout` (2012-2013) | `synthetic` |
+|---|---|---|
+| `vendor_a.csv`, `.parquet` | FDIC BankFind: total assets of every insured bank per quarter, in thousands of dollars, with the holding company's name and ID | generated series |
+| `vendor_b.jsonl` | SEC XBRL frames: total assets of every company that files with the SEC, in dollars, keyed by CIK | generated series |
+| `vendor_c.jsonl` | item 7 of the 10-K reports of the matched companies, from EDGAR-CORPUS on Hugging Face, with filing dates from the SEC (`real` only) | generated text |
+
+None of the sources needs a key. `real` streams about 3.7 GB of 10-K text and keeps 57 MB.
+
+I first planned to use FRED or EIA for vendor A. Their series describe markets and regions, not
+companies, so there is nothing to match with SEC filers. The FDIC feed has the same shape and
+covers companies that also report to the SEC.

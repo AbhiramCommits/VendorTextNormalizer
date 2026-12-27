@@ -1,0 +1,49 @@
+{
+  "discrepancy_counts": {
+    "unit_scale_mismatch": 3,
+    "sign_error": 0,
+    "stale_value": 3,
+    "date_convention_skew": 0,
+    "duplicate_rows": 0,
+    "undated_rows": 0
+  },
+  "agreement": {
+    "rows_with_both": 3122,
+    "entities_with_both": 430,
+    "within_1_percent": 0.8754,
+    "within_5_percent": 0.9459,
+    "median_gap": 0.0014,
+    "entities_over_50_percent_apart": [
+      "AMERICAN EXPRESS CO",
+      "AMERIPRISE FINANCIAL INC",
+      "CASS INFORMATION SYSTEMS INC",
+      "FIRST AMERICAN FINANCIAL CORP",
+      "GOLDMAN SACHS GROUP INC THE",
+      "GREAT SOUTHERN BCORP INC",
+      "HAWAIIAN ELECTRIC INDUSTRIES",
+      "MORGAN STANLEY",
+      "RAYMOND JAMES FINANCIAL INC",
+      "SOUTHERN MISSOURI BCORP INC"
+    ]
+  },
+  "vendor_a": {
+    "rows": 41844,
+    "null_rate": 0.0,
+    "duplicate_rate": 0.0
+  },
+  "vendor_b": {
+    "rows": 47597,
+    "null_rate": 0.0,
+    "duplicate_rate": 0.0
+  },
+  "raw_defects": {
+    "vendor_a_holding_quarters_with_several_banks": 1766,
+    "vendor_a_most_banks_in_one_holding": 16,
+    "vendor_a_series_with_several_names": 49,
+    "vendor_b_rows_with_nonbreaking_space_in_name": 1940,
+    "vendor_b_rows_with_state_suffix_in_name": 788,
+    "vendor_b_ciks_with_several_names": 2576,
+    "vendor_b_rows_not_at_quarter_end": 6748,
+    "vendor_b_rows_with_zero_assets": 474
+  }
+}

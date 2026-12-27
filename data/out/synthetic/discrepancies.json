@@ -1,0 +1,50 @@
+{
+  "discrepancy_counts": {
+    "unit_scale_mismatch": 551,
+    "sign_error": 0,
+    "stale_value": 0,
+    "date_convention_skew": 6358,
+    "duplicate_rows": 1661,
+    "undated_rows": 0,
+    "revision_lag": 2025
+  },
+  "agreement": {
+    "rows_with_both": 11579,
+    "entities_with_both": 183,
+    "within_1_percent": 0.1087,
+    "within_5_percent": 0.4982,
+    "median_gap": 0.0503,
+    "entities_over_50_percent_apart": [
+      "ABSTERGO INC.",
+      "ACME CORP INC.",
+      "COMPANY 101 Corporation",
+      "COMPANY 102 Corporation",
+      "COMPANY 105 CORP",
+      "COMPANY 105 CORP.",
+      "COMPANY 108 Corporation",
+      "COMPANY 109 Corporation",
+      "COMPANY 114 Corporation",
+      "COMPANY 115 Corporation",
+      "COMPANY 117 CORP INC.",
+      "COMPANY 118 Corporation",
+      "COMPANY 119 CORP",
+      "COMPANY 120 Corporation",
+      "COMPANY 121 Corporation",
+      "COMPANY 123 Corporation",
+      "COMPANY 125 CORP INC.",
+      "COMPANY 126 Corporation",
+      "COMPANY 127 CORP INC.",
+      "COMPANY 131 CORP"
+    ]
+  },
+  "vendor_a": {
+    "rows": 101472,
+    "null_rate": 0.029989,
+    "duplicate_rate": 0.016369
+  },
+  "vendor_b": {
+    "rows": 18400,
+    "null_rate": 0.019783,
+    "duplicate_rate": 0.0
+  }
+}

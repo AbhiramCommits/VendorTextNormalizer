@@ -1,0 +1,80 @@
+{
+  "expected_failures": [
+    "check_distribution_drift",
+    "check_unit_consistency"
+  ],
+  "failed_checks": [
+    "check_unit_consistency",
+    "check_distribution_drift"
+  ],
+  "unexpected_failures": [],
+  "gate_passed": true,
+  "checks": [
+    {
+      "name": "check_schema",
+      "passed": true,
+      "observed": [
+        "entity_id",
+        "date",
+        "unit_scale_applied",
+        "entity_name_raw",
+        "value_a",
+        "value_b"
+      ],
+      "threshold": [
+        "entity_id",
+        "value_a",
+        "date"
+      ],
+      "offending_samples": []
+    },
+    {
+      "name": "check_null_rate",
+      "passed": true,
+      "observed": 0.7550355168620208,
+      "threshold": 0.9,
+      "offending_samples": []
+    },
+    {
+      "name": "check_duplicate_keys",
+      "passed": true,
+      "observed": 0,
+      "threshold": 0,
+      "offending_samples": []
+    },
+    {
+      "name": "check_timestamp_monotonicity",
+      "passed": true,
+      "observed": 0,
+      "threshold": 0,
+      "offending_samples": []
+    },
+    {
+      "name": "check_value_ranges",
+      "passed": true,
+      "observed": 0,
+      "threshold": 0,
+      "offending_samples": []
+    },
+    {
+      "name": "check_unit_consistency",
+      "passed": false,
+      "observed": 0.052854,
+      "threshold": 0.001,
+      "offending_samples": [
+        "CIK000000000",
+        "CIK000000001",
+        "CIK000000003",
+        "CIK000000004",
+        "CIK000000005"
+      ]
+    },
+    {
+      "name": "check_distribution_drift",
+      "passed": false,
+      "observed": 0.3281687274064904,
+      "threshold": 0.25,
+      "offending_samples": []
+    }
+  ]
+}

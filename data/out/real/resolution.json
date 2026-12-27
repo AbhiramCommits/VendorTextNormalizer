@@ -1,0 +1,32 @@
+{
+  "total_vendor_a_entities": 5156,
+  "total_vendor_b_entities": 7793,
+  "matched_entities": 432,
+  "unmatched_entities": 4724,
+  "match_rate": 0.0838,
+  "methods_breakdown": {
+    "unmatched": 4713,
+    "normalized_exact": 363,
+    "exact_name": 69,
+    "ambiguous": 11
+  },
+  "top_unmatched_names": [
+    "RBC INC",
+    "PHENIX-GIRARD BANCSHARES INC",
+    "MERCHANTS FINL SERVICES INC",
+    "TRADERS&FARMERS BANCSHARES INC",
+    "BANK OF EVERGREEN",
+    "INDEPENDENT BANCSHARES EMPLOYEE STK OWNERSHIP PLAN",
+    "FIRST VERNON BANCSHARES INC",
+    "CITIZENS BCORP OF WINFIELD INC",
+    "GADSDEN CORP THE",
+    "UNITED BCORP OF ALABAMA INC"
+  ],
+  "known_pairs": {
+    "known_pairs": 378,
+    "found": 354,
+    "matched_to_another": 0,
+    "precision_on_known_pairs": 1.0,
+    "recall_on_known_pairs": 0.9365
+  }
+}

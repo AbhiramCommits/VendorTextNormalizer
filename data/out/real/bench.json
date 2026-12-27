@@ -1,0 +1,6 @@
+{
+  "rows": 89441,
+  "pandas_seconds": 0.1456,
+  "polars_seconds": 0.0766,
+  "speedup": 1.9
+}

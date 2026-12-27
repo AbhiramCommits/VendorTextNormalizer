@@ -28,6 +28,9 @@ nlp = [
 where = ["src"]
 include = ["vtn*"]
 
+[tool.setuptools.package-data]
+vtn = ["lexicons/*.tsv"]
+
 [tool.pytest.ini_options]
 minversion = "7.0"
 addopts = "-ra -q"
@@ -36,5 +39,4 @@ testpaths = ["tests"]
 [tool.mypy]
 python_version = "3.11"
 ignore_missing_imports = true
-# pandas/polars ship no complete stubs; missing-import handling is documented in README.
 

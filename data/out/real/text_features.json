@@ -1,0 +1,27 @@
+{
+  "tokenizer_path": "regex",
+  "filings": 765,
+  "empty_sections": 6,
+  "too_short_to_score": 63,
+  "without_filing_date": 0,
+  "scored": 696,
+  "median_words": 11628.0,
+  "corpus_vocab_size": 16493,
+  "top_tfidf_terms": [
+    "thousand",
+    "ppp",
+    "pandemic",
+    "merger",
+    "thousands",
+    "acl",
+    "bancorp",
+    "alll",
+    "asu",
+    "cecl"
+  ],
+  "mean_sentiment_without_negation": -0.007828,
+  "mean_sentiment_with_negation": -0.00765,
+  "sign_flip_count": 1,
+  "panel_rows_with_text": 1443,
+  "panel_rows_if_dates_had_to_match": 2
+}

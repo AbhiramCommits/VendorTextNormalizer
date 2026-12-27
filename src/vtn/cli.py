@@ -1,113 +1,113 @@
+"""Command line entry point: ``python -m vtn <step> [--feed synthetic|real|holdout]``."""
+
 import argparse
+import json
 import sys
 import time
 from contextlib import contextmanager
-from pathlib import Path
 from typing import Iterator
-from vtn.gen import generate
+
+import pandas as pd
+
+from vtn import fetch
 from vtn.bench import run_benchmarks
+from vtn.discrepancy import classify_discrepancies
+from vtn.gen import generate
 from vtn.ingest_pandas import load_vendor_a, load_vendor_b, normalize_schema
-from vtn.resolve import build_crosswalk, resolution_report, build_panel
+from vtn.known_pairs import pairs_from_assets
+from vtn.paths import FEEDS, current_feed, out_dir, raw_dir, use_feed
+from vtn.qc import EXPECTED_FAILURES, run_all
+from vtn.resolve import build_crosswalk, build_panel, resolution_report
 from vtn.text_features import attach_to_panel
-from vtn.qc import run_all, EXPECTED_FAILURES
-from vtn.discrepancy import generate_findings_report
 
 
 @contextmanager
 def _stage(name: str) -> Iterator[None]:
-    """Context manager that prints the wall-clock time for a named pipeline stage."""
-    t0 = time.perf_counter()
+    start = time.perf_counter()
     print(f"[stage] {name} ...")
     try:
         yield
     finally:
-        print(f"[stage] {name} done in {time.perf_counter() - t0:.3f}s")
+        print(f"[stage] {name} done in {time.perf_counter() - start:.3f}s")
 
 
-def _run_resolve() -> None:
-    """Loads both vendors, resolves entities and writes the normalized panel."""
-    df_a = normalize_schema(load_vendor_a(Path("data/raw/vendor_a.parquet")), "vendor_a")
-    df_b = normalize_schema(load_vendor_b(Path("data/raw/vendor_b.jsonl")), "vendor_b")
-    cw = build_crosswalk(df_a, df_b)
-    rep = resolution_report(cw, df_a, df_b)
-    panel = build_panel(df_a, df_b, cw)
-    print(f"Resolution complete: match_rate={rep['match_rate']}, panel_rows={len(panel)}")
+def _load() -> tuple[pd.DataFrame, pd.DataFrame]:
+    return (
+        normalize_schema(load_vendor_a(raw_dir() / "vendor_a.parquet"), "vendor_a"),
+        normalize_schema(load_vendor_b(raw_dir() / "vendor_b.jsonl"), "vendor_b"),
+    )
+
+
+def _gen(seed: int, entities: int, days: int) -> None:
+    if current_feed() == "synthetic":
+        print(generate(seed=seed, n_entities=entities, n_days=days))
+        return
+    years = fetch.YEARS[current_feed()]
+    counts = fetch.fetch_numeric(raw_dir(), years)
+    if current_feed() == "real":
+        matched = build_crosswalk(*_load())["vendor_b_key"].dropna()
+        counts |= fetch.fetch_text(raw_dir(), set(matched), years)
+    out_dir().mkdir(parents=True, exist_ok=True)
+    fetch.stamp(out_dir(), counts)
+    print(counts)
+
+
+def _resolve() -> None:
+    df_a, df_b = _load()
+    crosswalk = build_crosswalk(df_a, df_b)
+    if current_feed() == "synthetic":
+        truth = json.loads((raw_dir() / "_injected_truth.json").read_text())["pairs"]
+    else:
+        truth = pairs_from_assets(df_a, df_b)
+    report = resolution_report(crosswalk, df_a, df_b, truth=truth)
+    crosswalk.dropna(subset=["vendor_b_key"]).to_csv(out_dir() / "crosswalk.csv", index=False)
+    panel = build_panel(df_a, df_b, crosswalk)
+    print(f"match_rate={report['match_rate']} known_pairs={report['known_pairs']} panel_rows={len(panel)}")
+
+
+def _qc() -> bool:
+    passed, checks = run_all()
+    for check in checks:
+        expected = not check["passed"] and check["name"] in EXPECTED_FAILURES[current_feed()]
+        status = "PASS" if check["passed"] else "FAIL (expected)" if expected else "FAIL"
+        print(f" - {check['name']}: {status} (observed {check['observed']}, limit {check['threshold']})")
+    print("QC gate passed." if passed else "QC gate failed.")
+    return passed
 
 
 def main() -> None:
-    """Entry point for the ``python -m vtn`` CLI."""
-    parser = argparse.ArgumentParser(description="VendorTextNormalizer CLI")
-    subparsers = parser.add_subparsers(dest="command", required=True)
-
-    gen_parser = subparsers.add_parser("gen", help="Generate raw vendor feeds")
-    gen_parser.add_argument("--seed", type=int, default=42, help="Random seed")
-    gen_parser.add_argument("--entities", type=int, default=200, help="Number of entities")
-    gen_parser.add_argument("--days", type=int, default=500, help="Number of days")
-
-    subparsers.add_parser("ingest", help="Ingest raw feeds")
-    subparsers.add_parser("resolve", help="Entity resolution and crosswalk")
-    subparsers.add_parser("features", help="Extract text and numeric features")
-    subparsers.add_parser("qc", help="Run quality check gate")
-    subparsers.add_parser("report", help="Generate findings report")
-    subparsers.add_parser("bench", help="Run pandas vs polars benchmarks")
-
-    all_parser = subparsers.add_parser("all", help="Run full pipeline end to end")
-    all_parser.add_argument("--seed", type=int, default=42, help="Random seed")
-
+    parser = argparse.ArgumentParser(prog="vtn", description=__doc__)
+    parser.add_argument(
+        "command", choices=["gen", "bench", "resolve", "features", "qc", "report", "all"]
+    )
+    parser.add_argument("--feed", choices=FEEDS, default="synthetic")
+    parser.add_argument("--seed", type=int, default=7, help="synthetic feed only")
+    parser.add_argument("--entities", type=int, default=200, help="synthetic feed only")
+    parser.add_argument("--days", type=int, default=500, help="synthetic feed only")
     args = parser.parse_args()
+    use_feed(args.feed)
 
-    if args.command == "gen":
-        with _stage("gen"):
-            res = generate(seed=args.seed, n_entities=args.entities, n_days=args.days)
-            print(f"Generated successfully: {res}")
-    elif args.command == "ingest":
-        with _stage("ingest+bench"):
-            run_benchmarks()
-    elif args.command == "resolve":
-        with _stage("resolve"):
-            _run_resolve()
-    elif args.command == "features":
-        with _stage("features"):
-            summary = attach_to_panel()
-            print(f"Features complete: {summary}")
-    elif args.command == "qc":
-        with _stage("qc"):
-            passed, checks = run_all()
-            for c in checks:
-                status = "PASS" if c['passed'] else "FAIL"
-                note = " (expected)" if (not c['passed'] and c['name'] in EXPECTED_FAILURES) else ""
-                print(f" - {c['name']}: {status}{note} (observed: {c['observed']}, threshold: {c['threshold']})")
-        if not passed:
-            print("QC Gate FAILED (unexpected failures present).")
-            sys.exit(1)
-        print("QC Gate PASSED (documented expected failures ignored).")
-    elif args.command == "report":
-        with _stage("report"):
-            path = generate_findings_report()
-            print(f"Findings report written to {path}")
-    elif args.command == "bench":
-        with _stage("bench"):
-            res = run_benchmarks()
-            print(f"Benchmark results: {res}")
-    elif args.command == "all":
-        with _stage("gen"):
-            generate(seed=args.seed)
-        with _stage("bench"):
-            run_benchmarks()
-        with _stage("resolve"):
-            _run_resolve()
-        with _stage("features"):
-            attach_to_panel()
-        with _stage("qc"):
-            passed, _ = run_all()
-        with _stage("report"):
-            generate_findings_report()
-        if not passed:
-            print("Pipeline completed but QC failed!")
-            sys.exit(1)
-        print("All steps completed successfully and QC passed.")
-    else:
-        parser.print_help()
+    steps = [args.command]
+    if args.command == "all":
+        steps = ["gen", "bench", "resolve", "features", "report", "qc"]
+        if args.feed == "holdout":
+            steps = ["gen", "resolve"]
+    passed = True
+    for step in steps:
+        with _stage(step):
+            if step == "gen":
+                _gen(args.seed, args.entities, args.days)
+            elif step == "bench":
+                print(run_benchmarks())
+            elif step == "resolve":
+                _resolve()
+            elif step == "features":
+                print(attach_to_panel())
+            elif step == "report":
+                print(classify_discrepancies())
+            else:
+                passed = _qc()
+    if not passed:
         sys.exit(1)
 
 
